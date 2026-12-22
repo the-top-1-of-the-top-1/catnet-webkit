@@ -1,0 +1,6 @@
+[Unit]
+Description=Vigilante de WebKitGTK para CatNet (versión estable y avisos de seguridad)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/catnet-webkit/scripts/webkit_watch.py

@@ -1,0 +1,11 @@
+--- a/Source/WebCore/platform/graphics/gstreamer/mse/SourceBufferPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/mse/SourceBufferPrivateGStreamer.cpp
+@@ -354,7 +354,7 @@
+ 
+ size_t SourceBufferPrivateGStreamer::platformMaximumBufferSize() const
+ {
+-#if PLATFORM(WPE)
++#if PLATFORM(WPE) || PLATFORM(GTK)
+     static size_t maxBufferSizeVideo = 0;
+     static size_t maxBufferSizeAudio = 0;
+     static size_t maxBufferSizeText = 0;
