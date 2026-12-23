@@ -87,11 +87,13 @@ echo "$EXPECTED  $TARBALL" | sha256sum -c --quiet - || { echo "suma SHA-256 inco
 
 # --- Código limpio + parches -----------------------------------------------------------------
 # Se vuelve a extraer si cambian los parches (sello con su hash).
-PATCH_HASH="$(cat "$REPO"/patches/*.patch 2>/dev/null | sha256sum | cut -d' ' -f1)"
+PATCH_HASH="$( { cat "$REPO"/patches/*.patch 2>/dev/null || true; } | sha256sum | cut -d' ' -f1)"
 if [[ ! -f "$SRC/.catnet-patches" || "$(cat "$SRC/.catnet-patches")" != "$PATCH_HASH" ]]; then
     echo "== extrayendo y aplicando parches"
     rm -rf "$SRC"
-    tar -xJf "$TARBALL" -C "$PREFIX/src"
+    # --touch: fecha actual en todos los archivos; si no, ninja no recompila lo que cambió al
+    # quitar o cambiar un parche (tar restaura fechas antiguas, anteriores a los .o).
+    tar --touch -xJf "$TARBALL" -C "$PREFIX/src"
     for p in "$REPO"/patches/*.patch; do
         [[ -e "$p" ]] || continue
         echo "   $(basename "$p")"
