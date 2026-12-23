@@ -38,3 +38,16 @@ Plantilla:
 - Limitación conocida: una página creada ya oculta (abierta en segundo plano) no arranca el
   temporizador hasta que se ve y se vuelve a ocultar.
 - Versiones probadas: 2.54.5.
+
+## 0002-caducidad-cache-paginas-anteriores.patch (en `experiments/pendientes/`)
+- Estado: aparcado (escrito y compilado; sin medir)
+- Archivo: `Source/WebKit/UIProcess/WebBackForwardCacheEntry.cpp` (constante `expirationDelay`, 30 min,
+  pasa a función; solo GTK/WPE). 1 archivo, ~25 líneas.
+- Qué hace: cada página guardada en la caché de «Atrás» (back/forward cache) mantiene vivo un proceso
+  web suspendido entero hasta que caduca. Con `CATNET_BFCACHE_EXPIRATION_SECONDS=N` (1–1800) caduca a
+  los N segundos; sin la variable o con un valor no válido, 30 min (comportamiento original).
+- Interruptor: la propia variable de entorno.
+- Medición previa (WebKit del sistema, una pestaña, 4 sitios + Atrás): con la caché quedaron 2 procesos
+  suspendidos (526 y 175 MB), ~750 MB más que sin ella.
+- Riesgo: nulo en seguridad (solo cambia un temporizador; no toca JIT, análisis, IPC ni sandbox).
+- Versiones probadas: compila en 2.54.5 (sin `-Wunsafe-buffer-usage`: usa `parseInteger` de WTF).

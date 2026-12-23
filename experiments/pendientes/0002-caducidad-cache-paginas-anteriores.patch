@@ -1,0 +1,44 @@
+--- a/Source/WebKit/UIProcess/WebBackForwardCacheEntry.cpp
++++ b/Source/WebKit/UIProcess/WebBackForwardCacheEntry.cpp
+@@ -36,9 +36,31 @@
+ #include "WebProcessProxy.h"
+ #include <wtf/TZoneMallocInlines.h>
+ 
++#include <cstdlib>
++#include <wtf/text/StringToIntegerConversion.h>
++
+ namespace WebKit {
+ 
+-static const Seconds expirationDelay { 30_min };
++#if PLATFORM(GTK) || PLATFORM(WPE)
++// CatNet (parche local): caducidad configurable de las páginas guardadas para «Atrás».
++// Cada entrada mantiene vivo un proceso web suspendido; con CATNET_BFCACHE_EXPIRATION_SECONDS
++// (1-1800) se suelta antes. Sin la variable, o con un valor no válido, 30 min como siempre.
++static Seconds expirationDelay()
++{
++    static const Seconds delay = [] {
++        const char* value = getenv("CATNET_BFCACHE_EXPIRATION_SECONDS");
++        if (!value)
++            return Seconds { 30_min };
++        auto seconds = parseInteger<int>(StringView::fromLatin1(value));
++        if (!seconds || *seconds < 1 || *seconds > 1800)
++            return Seconds { 30_min };
++        return Seconds(static_cast<double>(*seconds));
++    }();
++    return delay;
++}
++#else
++static Seconds expirationDelay() { return 30_min; }
++#endif
+ 
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebBackForwardCacheEntry);
+ 
+@@ -55,7 +77,7 @@
+     , m_suspendedPage(WTF::move(suspendedPage))
+     , m_expirationTimer(RunLoop::mainSingleton(), "WebBackForwardCacheEntry::ExpirationTimer"_s, this, &WebBackForwardCacheEntry::expirationTimerFired)
+ {
+-    m_expirationTimer.startOneShot(expirationDelay);
++    m_expirationTimer.startOneShot(expirationDelay());
+ }
+ 
+ WebBackForwardCacheEntry::~WebBackForwardCacheEntry()
