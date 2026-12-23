@@ -163,17 +163,17 @@ echo "== instalado en $INSTALL"
 
 # --- Comprobaciones de seguridad del resultado -----------------------------------------------
 fail=0
-check() { if eval "$2"; then echo "   ok  $1"; else echo "   MAL $1" >&2; fail=1; fi; }
+check() { if eval "$2" >/dev/null; then echo "   ok  $1"; else echo "   MAL $1" >&2; fail=1; fi; }
 LIB="$INSTALL/lib/libwebkit2gtk-4.1.so.0"
 JSC="$INSTALL/lib/libjavascriptcoregtk-4.1.so.0"
 echo "== comprobaciones"
-check "bubblewrap activado" "grep -q '^ENABLE_BUBBLEWRAP_SANDBOX:BOOL=ON' '$BUILD/CMakeCache.txt'"
+check "bubblewrap activado" "grep '^ENABLE_BUBBLEWRAP_SANDBOX:BOOL=ON' '$BUILD/CMakeCache.txt'"
 for f in "$LIB" "$JSC"; do
     b="$(basename "$f")"
-    check "$b: RELRO completo" "readelf -lW '$f' | grep -q GNU_RELRO && readelf -dW '$f' | grep -qE 'BIND_NOW|FLAGS.*NOW'"
-    check "$b: pila no ejecutable" "readelf -lW '$f' | grep GNU_STACK | grep -qv RWE"
-    check "$b: FORTIFY_SOURCE" "readelf --dyn-syms -W '$f' | grep -q '__memcpy_chk'"
-    check "$b: protección de pila" "readelf --dyn-syms -W '$f' | grep -q '__stack_chk'"
+    check "$b: RELRO completo" "readelf -lW '$f' | grep GNU_RELRO && readelf -dW '$f' | grep -E 'BIND_NOW|FLAGS.*NOW'"
+    check "$b: pila no ejecutable" "readelf -lW '$f' | grep GNU_STACK | grep -v RWE"
+    check "$b: FORTIFY_SOURCE" "readelf --dyn-syms -W '$f' | grep '__memcpy_chk'"
+    check "$b: protección de pila" "readelf --dyn-syms -W '$f' | grep '__stack_chk'"
 done
 VH="$BUILD/WebKitGTK/DerivedSources/webkit/WebKitVersion.h"
 check "versión compilada = $VERSION" "[[ \"\$(awk '/define WEBKIT_(MAJOR|MINOR|MICRO)_VERSION/ {gsub(/[()]/, \"\", \$3); printf \"%s.\", \$3}' '$VH')\" == '$VERSION.' ]]"

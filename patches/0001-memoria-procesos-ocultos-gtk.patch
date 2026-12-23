@@ -1,0 +1,116 @@
+diff -ru a/Source/WebKit/WebProcess/WebProcess.cpp b/Source/WebKit/WebProcess/WebProcess.cpp
+--- a/Source/WebKit/WebProcess/WebProcess.cpp
++++ b/Source/WebKit/WebProcess/WebProcess.cpp
+@@ -371,6 +371,9 @@
+ #if ENABLE(NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER)
+     , m_nonVisibleProcessMemoryCleanupTimer(*this, &WebProcess::nonVisibleProcessMemoryCleanupTimerFired)
+ #endif
++#if PLATFORM(GTK) || PLATFORM(WPE)
++    , m_catnetHiddenCleanupTimer(*this, &WebProcess::catnetHiddenCleanupTimerFired)
++#endif
+ {
+     // Initialize our platform strategies.
+     WebPlatformStrategies::initialize();
+@@ -1100,6 +1103,9 @@
+ 
+     pageWillLeaveWindow(pageID);
+     m_pageMap.remove(pageID);
++#if PLATFORM(GTK) || PLATFORM(WPE)
++    catnetUpdateHiddenCleanup(); // CatNet (parche local)
++#endif
+ 
+     enableTermination();
+     updateCPULimit();
+@@ -1791,6 +1797,9 @@
+ #if OS(LINUX)
+         HighPriorityThreads::singleton().setEnabled(hasVisibleWebPage());
+ #endif
++#if PLATFORM(GTK) || PLATFORM(WPE)
++        catnetUpdateHiddenCleanup(); // CatNet (parche local)
++#endif
+     }
+ }
+ 
+@@ -2034,6 +2043,55 @@
+     WebCore::releaseMemory(Critical::Yes, Synchronous::No, MaintainBackForwardCache::Yes, MaintainMemoryCache::No);
+     for (auto& page : m_pageMap.values())
+         page->releaseMemory(Critical::Yes);
++}
++#endif
++
++#if PLATFORM(GTK) || PLATFORM(WPE)
++// CatNet (parche local, https://github.com/the-top-1-of-the-top-1/catnet-webkit):
++// limpieza de memoria de un proceso web cuando ninguna de sus páginas se ve, como el
++// "memory reducer" de V8 o la limpieza de Apple de arriba (NON_VISIBLE_WEBPROCESS_MEMORY_CLEANUP_TIMER).
++// La de Apple usa IsInWindow, que en GTK/WPE sigue a la ventana y no a la pestaña: una pestaña
++// oculta dentro de un GtkStack sigue "en la ventana" y nunca se limpia. Aquí se usa la
++// visibilidad real (IsVisible) de las páginas del proceso.
++// CATNET_HIDDEN_CLEANUP_SECONDS: segundos sin páginas visibles antes de limpiar
++// (por defecto 120, el mismo valor que Apple; 0 = desactivado).
++static Seconds catnetHiddenCleanupDelay()
++{
++    static const Seconds delay = [] {
++        const char* value = getenv("CATNET_HIDDEN_CLEANUP_SECONDS");
++        if (!value || !*value)
++            return 120_s;
++        char* end = nullptr;
++        long seconds = strtol(value, &end, 10);
++        if (!end || *end || seconds < 0 || seconds > 86400)
++            return 120_s;
++        return Seconds(static_cast<double>(seconds));
++    }();
++    return delay;
++}
++
++void WebProcess::catnetUpdateHiddenCleanup()
++{
++    if (m_pageMap.isEmpty() || hasVisibleWebPage() || !catnetHiddenCleanupDelay()) {
++        m_catnetHiddenCleanupTimer.stop();
++        return;
++    }
++    if (!m_catnetHiddenCleanupTimer.isActive())
++        m_catnetHiddenCleanupTimer.startOneShot(catnetHiddenCleanupDelay());
++}
++
++void WebProcess::catnetHiddenCleanupTimerFired()
++{
++    if (m_pageMap.isEmpty() || hasVisibleWebPage())
++        return;
++
++    WEBPROCESS_RELEASE_LOG(ProcessSuspension, "catnetHiddenCleanupTimerFired: releasing memory of a process without visible pages");
++    // Lo mismo que hace Apple en nonVisibleProcessMemoryCleanupTimerFired(): borra el código
++    // JIT/bytecode que no se está ejecutando, recolecta basura, vacía la caché de recursos
++    // (conserva la de páginas anteriores) y devuelve al sistema la memoria libre de bmalloc.
++    WebCore::releaseMemory(Critical::Yes, Synchronous::No, MaintainBackForwardCache::Yes, MaintainMemoryCache::No);
++    for (auto& page : m_pageMap.values())
++        page->releaseMemory(Critical::Yes);
+ }
+ #endif
+ 
+diff -ru a/Source/WebKit/WebProcess/WebProcess.h b/Source/WebKit/WebProcess/WebProcess.h
+--- a/Source/WebKit/WebProcess/WebProcess.h
++++ b/Source/WebKit/WebProcess/WebProcess.h
+@@ -361,6 +361,12 @@
+     void nonVisibleProcessMemoryCleanupTimerFired();
+ #endif
+ 
++#if PLATFORM(GTK) || PLATFORM(WPE)
++    // CatNet (parche local): limpieza de memoria de procesos sin páginas visibles.
++    void catnetUpdateHiddenCleanup();
++    void catnetHiddenCleanupTimerFired();
++#endif
++
+     void registerStorageAreaMap(StorageAreaMap&);
+     void unregisterStorageAreaMap(StorageAreaMap&);
+     WeakPtr<StorageAreaMap> NODELETE storageAreaMap(StorageAreaMapIdentifier) const;
+@@ -880,6 +886,10 @@
+     WebCore::Timer m_nonVisibleProcessMemoryCleanupTimer;
+ #endif
+ 
++#if PLATFORM(GTK) || PLATFORM(WPE)
++    WebCore::Timer m_catnetHiddenCleanupTimer; // CatNet (parche local)
++#endif
++
+     bool m_suppressMemoryPressureHandler { false };
+     bool m_loggedProcessLimitWarningMemoryStatistics { false };
+     bool m_loggedProcessLimitCriticalMemoryStatistics { false };
