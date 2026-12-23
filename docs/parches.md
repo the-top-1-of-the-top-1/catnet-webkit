@@ -14,8 +14,8 @@ Plantilla:
 - Versiones de WebKitGTK en las que se probó:
 ```
 
-## 0001-memoria-procesos-ocultos-gtk.patch
-- Estado: en pruebas
+## 0001-memoria-procesos-ocultos-gtk.patch (en `experiments/pendientes/`)
+- Estado: aparcado (pendiente de revisar)
 - Qué cambia y por qué: cuando ninguna página de un proceso web se ve (pestaña de fondo) durante
   `CATNET_HIDDEN_CLEANUP_SECONDS` (por defecto 120 s), el proceso libera memoria: borra el código
   JIT/bytecode que no se está ejecutando, recolecta basura, vacía la caché de recursos (conserva la
@@ -32,7 +32,9 @@ Plantilla:
     cuando cambia `IsVisible`; las dos funciones nuevas y `catnetHiddenCleanupDelay()`.
   - Todo dentro de `#if PLATFORM(GTK) || PLATFORM(WPE)`; no toca JIT, análisis, IPC ni sandbox.
 - Interruptor: `CATNET_HIDDEN_CLEANUP_SECONDS=0` lo desactiva (valores válidos 0–86400).
-- Medición: pendiente.
+- Medición (2.54.5, YouTube pausado y oculto, 1 ronda): con el parche a 30 s la pestaña bajó 106 MB al
+  cumplirse el plazo y quedó en 724–745 MB; sin parche, la recolección normal la dejó en 717–748 MB.
+  Ahorro estable ≈ 0; sin tirones al volver.
 - Limitación conocida: una página creada ya oculta (abierta en segundo plano) no arranca el
   temporizador hasta que se ve y se vuelve a ocultar.
-- Versiones probadas: 2.54.5 (pendiente).
+- Versiones probadas: 2.54.5.
